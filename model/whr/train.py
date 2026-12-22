@@ -95,6 +95,14 @@ def train_fold(subject, data, device, epochs=16, batch=512, seed=0):
     return net.cpu(), TRACK[int(np.argmin(errors))], best
 
 
+def load_fold(subject):
+    """The model and tracker settings that never saw this person."""
+    saved = torch.load(MODEL_DIR / f"S{subject}.pt", weights_only=True)
+    net = FusionNet()
+    net.load_state_dict(saved["state"])
+    return net.eval(), tuple(saved["track"])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--subjects", type=int, nargs="*", default=list(config.SUBJECTS))
