@@ -3,6 +3,9 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include <optional>
+#include <vector>
+
 #include "whr/bandpass.h"
 #include "whr/nlms.h"
 #include "whr/pipeline.h"
@@ -47,7 +50,8 @@ py::array_t<double> power(const In& windows, double rate_hz) {
   return out;
 }
 
-py::tuple track(const In& evidence, double drift, double trust, double doubt, double jump) {
+py::tuple track(const In& evidence, double drift, double trust, double doubt, double jump,
+                const std::optional<py::array_t<bool>>& usable) {
   if (evidence.ndim() != 2 || evidence.shape(1) != whr::kBins) {
     throw py::value_error("evidence must be (updates, 211)");
   }
@@ -56,27 +60,27 @@ py::tuple track(const In& evidence, double drift, double trust, double doubt, do
   whr::Bins bins;
   for (py::ssize_t i = 0; i < evidence.shape(0); ++i) {
     std::copy_n(evidence.data(i, 0), whr::kBins, bins.begin());
-    const whr::Reading r = tracker.update(bins);
+    const bool ok = !usable || usable->at(i);
+    const whr::Reading r = ok ? tracker.update(bins) : tracker.coast();
     bpm.mutable_at(i) = r.bpm;
     confidence.mutable_at(i) = r.confidence;
   }
   return py::make_tuple(bpm, confidence);
 }
 
-// Feeds both sensors in time order, exactly as the app does.
-py::array_t<double> stream(const In& light_t, const In& light, const In& motion_t, const In& motion,
-                           int taps, double step, double floor, double drift, double trust,
-                           double doubt, double jump) {
-  whr::PipelineConfig config;
-  config.nlms = {taps, step, floor};
-  config.tracker = {drift, trust, doubt, jump};
-  whr::Pipeline pipeline(config);
-  std::vector<whr::Update> updates;
-  auto sink = [&](const whr::Update& u) { updates.push_back(u); };
-  py::ssize_t i = 0, j = 0;
+// Feeds both sensors in time order, exactly as the app does, and drops light
+// samples while the pipeline has the light switched off. Returns the share of
+// light samples that were measured.
+template <class Sink>
+double feed(whr::Pipeline& pipeline, const In& light_t, const In& light, const In& motion_t,
+            const In& motion, Sink&& sink) {
+  py::ssize_t i = 0, j = 0, measured = 0;
   while (i < light.size() || j < motion_t.size()) {
     if (j >= motion_t.size() || (i < light.size() && light_t.at(i) <= motion_t.at(j))) {
-      pipeline.push_light(light_t.at(i), light.at(i), sink);
+      if (pipeline.light_wanted()) {
+        pipeline.push_light(light_t.at(i), light.at(i), sink);
+        ++measured;
+      }
       ++i;
     } else {
       pipeline.push_motion(motion_t.at(j), {motion.at(j, 0), motion.at(j, 1), motion.at(j, 2)},
@@ -84,14 +88,54 @@ py::array_t<double> stream(const In& light_t, const In& light, const In& motion_
       ++j;
     }
   }
-  py::array_t<double> out({static_cast<py::ssize_t>(updates.size()), py::ssize_t{6}});
-  for (std::size_t k = 0; k < updates.size(); ++k) {
-    const auto& u = updates[k];
-    const double row[] = {u.time,    u.reading.bpm, u.reading.confidence,
-                          u.raw_bpm, u.movement,    u.usable ? 1.0 : 0.0};
-    std::copy(std::begin(row), std::end(row), out.mutable_data(k, 0));
+  return static_cast<double>(measured) / static_cast<double>(light.size());
+}
+
+py::array_t<double> stream(const In& light_t, const In& light, const In& motion_t, const In& motion,
+                           int taps, double step, double floor, double drift, double trust,
+                           double doubt, double jump) {
+  whr::PipelineConfig config;
+  config.nlms = {taps, step, floor};
+  config.tracker = {drift, trust, doubt, jump};
+  whr::Pipeline pipeline(config);
+  std::vector<std::array<double, 5>> rows;
+  feed(pipeline, light_t, light, motion_t, motion, [&](const whr::WindowEvent& e) {
+    const auto r = e.usable ? pipeline.update_classical() : pipeline.coast();
+    rows.push_back({e.time, r.bpm, r.confidence, e.movement, e.usable ? 1.0 : 0.0});
+  });
+  py::array_t<double> out({static_cast<py::ssize_t>(rows.size()), py::ssize_t{5}});
+  for (std::size_t k = 0; k < rows.size(); ++k) {
+    std::copy(rows[k].begin(), rows[k].end(), out.mutable_data(k, 0));
   }
   return out;
+}
+
+// The windows the model would see, with the light gated by motion.
+py::tuple replay(const In& light_t, const In& light, const In& motion_t, const In& motion,
+                 double light_hz, int taps, double step, double floor, double still_g,
+                 double period_s, double burst_s) {
+  constexpr int kChannels = whr::Pipeline::kChannels;
+  whr::PipelineConfig config;
+  config.light_hz = light_hz;
+  config.nlms = {taps, step, floor};
+  config.gate = {still_g, period_s, burst_s};
+  whr::Pipeline pipeline(config);
+  std::vector<float> windows;
+  std::vector<char> usable;
+  const double on = feed(pipeline, light_t, light, motion_t, motion, [&](const whr::WindowEvent& e) {
+    usable.push_back(e.usable);
+    whr::Pipeline::Channel channel;
+    for (int c = 0; c < kChannels; ++c) {
+      pipeline.window(c, channel);
+      windows.insert(windows.end(), channel.begin(), channel.end());
+    }
+  });
+  const auto n = static_cast<py::ssize_t>(usable.size());
+  py::array_t<float> x({n, py::ssize_t{kChannels}, py::ssize_t{whr::kWindow}});
+  std::copy(windows.begin(), windows.end(), x.mutable_data());
+  py::array_t<bool> ok(n);
+  std::copy(usable.begin(), usable.end(), ok.mutable_data());
+  return py::make_tuple(x, ok, on);
 }
 
 }  // namespace
@@ -103,10 +147,15 @@ PYBIND11_MODULE(_dsp, m) {
         py::arg("taps") = 32, py::arg("step") = 0.1, py::arg("floor") = 1.0);
   m.def("power", &power, py::arg("windows"), py::arg("rate_hz"));
   m.def("track", &track, py::arg("evidence"), py::arg("drift") = 3.0, py::arg("trust") = 0.5,
-        py::arg("doubt") = 0.01, py::arg("jump") = 1e-3);
+        py::arg("doubt") = 0.01, py::arg("jump") = 1e-3, py::arg("usable") = py::none());
   m.def("stream", &stream, py::arg("light_t"), py::arg("light"), py::arg("motion_t"),
         py::arg("motion"), py::arg("taps") = 32, py::arg("step") = 0.6, py::arg("floor") = 3.0,
         py::arg("drift") = 2.5, py::arg("trust") = 0.4, py::arg("doubt") = 0.4,
         py::arg("jump") = 1e-4,
-        "Columns: time, bpm, confidence, raw_bpm, movement, usable");
+        "Columns: time, bpm, confidence, movement, usable");
+  m.def("replay", &replay, py::arg("light_t"), py::arg("light"), py::arg("motion_t"),
+        py::arg("motion"), py::arg("light_hz") = 64.0, py::arg("taps") = 32,
+        py::arg("step") = 0.1, py::arg("floor") = 1.0, py::arg("still_g") = 0.0,
+        py::arg("period_s") = 60.0, py::arg("burst_s") = 10.0,
+        "Returns windows (n, 5, 128), usable (n,) and the share of light measured");
 }
