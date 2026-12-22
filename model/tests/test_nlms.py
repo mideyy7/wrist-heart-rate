@@ -24,7 +24,7 @@ def test_matches_python(taps, step):
 
 def test_removes_movement_and_keeps_the_heartbeat():
     heart, light, motion = scene()
-    cleaned = _dsp.remove_movement(light, motion, step=0.01)[64 * 60 :]
+    cleaned = _dsp.remove_movement(light, motion, 16, 0.01, 1e-3)[64 * 60 :]
     kept = heart[64 * 60 :]
     assert np.std(cleaned - kept) < 0.2 * np.std(kept)
 

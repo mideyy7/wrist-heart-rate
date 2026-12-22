@@ -3,7 +3,7 @@
 import numpy as np
 
 
-def remove_movement(light, motion, taps=16, step=0.01, floor=1e-3):
+def remove_movement(light, motion, taps=32, step=0.1, floor=1.0):
     weights = np.zeros((taps, 3))
     padded = np.vstack([np.zeros((taps - 1, 3)), motion])
     out = np.empty(len(light))

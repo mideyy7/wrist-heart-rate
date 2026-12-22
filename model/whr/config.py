@@ -10,6 +10,7 @@ RESULTS_DIR = ROOT / "results"
 LIGHT_HZ = 64.0
 MOTION_HZ = 32.0
 COMMON_HZ = 64.0
+SLOW_HZ = 16.0  # nothing above 4 Hz survives the band-pass, so 64 Hz is wasted work
 
 WINDOW_S = 8.0
 STEP_S = 2.0

@@ -38,5 +38,5 @@ PYBIND11_MODULE(_dsp, m) {
   m.def("band_pass", &band_pass, py::arg("x"), py::arg("rate_hz"), py::arg("low_hz") = 0.5,
         py::arg("high_hz") = 4.0);
   m.def("remove_movement", &remove_movement, py::arg("light"), py::arg("motion"),
-        py::arg("taps") = 16, py::arg("step") = 0.01, py::arg("floor") = 1e-3);
+        py::arg("taps") = 32, py::arg("step") = 0.1, py::arg("floor") = 1.0);
 }

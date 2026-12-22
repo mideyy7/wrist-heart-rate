@@ -7,15 +7,15 @@
 namespace whr {
 
 struct NlmsConfig {
-  int taps = 16;        // history of each motion axis used, at most kMaxTaps
-  double step = 0.01;   // how fast the filter adapts, between 0 and 2
-  double floor = 1e-3;  // in g^2; stops adaptation when the arm is still
+  int taps = 32;        // history of each motion axis used, at most kMaxTaps
+  double step = 0.1;    // how fast the filter adapts, between 0 and 2
+  double floor = 1.0;   // in g^2; stops adaptation when the arm is still
 };
 
 class Nlms {
  public:
   static constexpr int kAxes = 3;
-  static constexpr int kMaxTaps = 32;
+  static constexpr int kMaxTaps = 64;
 
   explicit Nlms(NlmsConfig config = {}) : config_(config) {
     if (config_.taps < 1) config_.taps = 1;
