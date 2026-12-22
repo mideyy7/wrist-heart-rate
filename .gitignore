@@ -18,3 +18,4 @@ local.properties
 .DS_Store
 *.so
 .venv-export/
+app/src/main/assets/recording.bin
