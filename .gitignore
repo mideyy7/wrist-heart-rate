@@ -1,0 +1,18 @@
+# Dataset and anything derived from it that contains raw recordings
+data/
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+# C++ and Android build output
+build/
+.cxx/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+.idea/
+*.iml
+.DS_Store
