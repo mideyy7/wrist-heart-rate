@@ -1,0 +1,11 @@
+measure,value
+readings compared,4521.0
+largest heart rate difference (bpm),0.0
+largest confidence difference,2e-06
+laptop light share,0.720007
+device light share,0.720007
+"error, every reading (bpm)",5.363303
+"error, shown readings (bpm)",4.132629
+share hidden,0.361203
+"ms per update, mean",0.910763
+"ms per update, 95th percentile",2.22
