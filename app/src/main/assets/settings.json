@@ -1,0 +1,20 @@
+{
+  "subject": 11,
+  "nlms": {
+    "taps": 32,
+    "step": 0.1,
+    "floor": 1.0
+  },
+  "tracker": {
+    "drift": 2.5,
+    "trust": 0.8,
+    "doubt": 0.1,
+    "jump": 1e-06
+  },
+  "gate": {
+    "still_g": 0.2,
+    "period_s": 30.0,
+    "burst_s": 10.0
+  },
+  "hide_below": 0.6706
+}
