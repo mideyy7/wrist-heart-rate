@@ -1,5 +1,5 @@
 # Dataset and anything derived from it that contains raw recordings
-data/
+/data/
 # Python
 .venv/
 __pycache__/
