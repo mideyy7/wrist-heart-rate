@@ -21,6 +21,15 @@ android {
             cmake { arguments += "-DCMAKE_BUILD_TYPE=Release" }
         }
     }
+    buildTypes {
+        // Not debuggable, so timings are those of a real app. See src/footprint.
+        create("footprint") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".footprint"
+            matchingFallbacks += "release"
+        }
+    }
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
