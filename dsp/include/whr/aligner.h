@@ -1,6 +1,7 @@
 #pragma once
 // Puts two sensors with different clocks and rates on one steady clock.
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -38,9 +39,14 @@ class Timeline {
   double oldest() const { return times_[head_]; }
   double newest() const { return times_[at(count_ - 1)]; }
 
-  // Value at `time`, which must lie between oldest and newest. Times must not
-  // decrease between calls, because samples that are no longer needed go.
+  // Value at `time`, no earlier than oldest. Times must not decrease between
+  // calls, because samples that are no longer needed go.
+  // Later than the newest sample gives that sample, marked as not real.
   bool read(double time, Value& out) {
+    if (time > newest() + 1e-9) {
+      out = values_[at(count_ - 1)];
+      return false;
+    }
     while (count_ > 2 && times_[at(1)] < time) drop();
     const int l = at(0), r = at(count_ > 1 ? 1 : 0);
     const double span = times_[r] - times_[l];
@@ -74,6 +80,9 @@ class Aligner {
   bool push_light(double t, double value) { return light_.push(t, {value}); }
   bool push_motion(double t, const std::array<double, 3>& value) { return motion_.push(t, value); }
 
+  // While the light is off on purpose, motion alone moves the clock forward.
+  void set_light_on(bool on) { light_on_ = on; }
+
   // Calls sink(Sample) for every point both sensors have reached.
   template <class Sink>
   void drain(Sink&& sink) {
@@ -82,7 +91,8 @@ class Aligner {
       start_ = std::max(light_.oldest(), motion_.oldest());
       started_ = true;
     }
-    const double ready = std::min(light_.newest(), motion_.newest());
+    const double ready =
+        light_on_ ? std::min(light_.newest(), motion_.newest()) : motion_.newest();
     for (;;) {
       Sample s;
       s.time = start_ + static_cast<double>(index_) * period_;
@@ -103,6 +113,7 @@ class Aligner {
   double start_ = 0.0;
   long long index_ = 0;
   bool started_ = false;
+  bool light_on_ = true;
 };
 
 }  // namespace whr
