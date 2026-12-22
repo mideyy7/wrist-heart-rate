@@ -41,6 +41,6 @@ def test_missing_light_is_reported_and_lowers_confidence():
     keep = (light_t < 50) | (light_t > 70)
     got = _dsp.stream(light_t[keep], light[keep], motion_t, motion)
     lost = (got[:, 0] > 55) & (got[:, 0] < 70)
-    assert not got[lost, 5].any()
+    assert not got[lost, 4].any()
     assert got[lost, 2][-1] < got[got[:, 0] < 50, 2][-1]
-    assert got[-1, 5] == 1
+    assert got[-1, 4] == 1
