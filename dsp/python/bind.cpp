@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "whr/bandpass.h"
+#include "whr/feed.h"
 #include "whr/nlms.h"
 #include "whr/pipeline.h"
 #include "whr/spectrum.h"
@@ -68,27 +69,16 @@ py::tuple track(const In& evidence, double drift, double trust, double doubt, do
   return py::make_tuple(bpm, confidence);
 }
 
-// Feeds both sensors in time order, exactly as the app does, and drops light
-// samples while the pipeline has the light switched off. Returns the share of
-// light samples that were measured.
-template <class Sink>
-double feed(whr::Pipeline& pipeline, const In& light_t, const In& light, const In& motion_t,
-            const In& motion, Sink&& sink) {
-  py::ssize_t i = 0, j = 0, measured = 0;
-  while (i < light.size() || j < motion_t.size()) {
-    if (j >= motion_t.size() || (i < light.size() && light_t.at(i) <= motion_t.at(j))) {
-      if (pipeline.light_wanted()) {
-        pipeline.push_light(light_t.at(i), light.at(i), sink);
-        ++measured;
-      }
-      ++i;
-    } else {
-      pipeline.push_motion(motion_t.at(j), {motion.at(j, 0), motion.at(j, 1), motion.at(j, 2)},
-                           sink);
-      ++j;
-    }
+std::span<const double> view(const In& x) {
+  return {x.data(), static_cast<std::size_t>(x.size())};
+}
+
+whr::Samples<double> samples(const In& light_t, const In& light, const In& motion_t,
+                             const In& motion) {
+  if (light_t.size() != light.size() || motion.size() != 3 * motion_t.size()) {
+    throw py::value_error("each sample needs one time");
   }
-  return static_cast<double>(measured) / static_cast<double>(light.size());
+  return {view(light_t), view(light), view(motion_t), view(motion)};
 }
 
 py::array_t<double> stream(const In& light_t, const In& light, const In& motion_t, const In& motion,
@@ -99,7 +89,7 @@ py::array_t<double> stream(const In& light_t, const In& light, const In& motion_
   config.tracker = {drift, trust, doubt, jump};
   whr::Pipeline pipeline(config);
   std::vector<std::array<double, 5>> rows;
-  feed(pipeline, light_t, light, motion_t, motion, [&](const whr::WindowEvent& e) {
+  whr::feed(pipeline, samples(light_t, light, motion_t, motion), [&](const whr::WindowEvent& e) {
     const auto r = e.usable ? pipeline.update_classical() : pipeline.coast();
     rows.push_back({e.time, r.bpm, r.confidence, e.movement, e.usable ? 1.0 : 0.0});
   });
@@ -122,7 +112,8 @@ py::tuple replay(const In& light_t, const In& light, const In& motion_t, const I
   whr::Pipeline pipeline(config);
   std::vector<float> windows;
   std::vector<char> usable;
-  const double on = feed(pipeline, light_t, light, motion_t, motion, [&](const whr::WindowEvent& e) {
+  const auto in = samples(light_t, light, motion_t, motion);
+  const auto measured = whr::feed(pipeline, in, [&](const whr::WindowEvent& e) {
     usable.push_back(e.usable);
     whr::Pipeline::Channel channel;
     for (int c = 0; c < kChannels; ++c) {
@@ -135,7 +126,7 @@ py::tuple replay(const In& light_t, const In& light, const In& motion_t, const I
   std::copy(windows.begin(), windows.end(), x.mutable_data());
   py::array_t<bool> ok(n);
   std::copy(usable.begin(), usable.end(), ok.mutable_data());
-  return py::make_tuple(x, ok, on);
+  return py::make_tuple(x, ok, static_cast<double>(measured) / static_cast<double>(light.size()));
 }
 
 }  // namespace
