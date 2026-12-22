@@ -5,6 +5,7 @@
 
 #include "whr/bandpass.h"
 #include "whr/nlms.h"
+#include "whr/pipeline.h"
 #include "whr/spectrum.h"
 #include "whr/tracker.h"
 
@@ -62,6 +63,37 @@ py::tuple track(const In& evidence, double drift, double trust, double doubt, do
   return py::make_tuple(bpm, confidence);
 }
 
+// Feeds both sensors in time order, exactly as the app does.
+py::array_t<double> stream(const In& light_t, const In& light, const In& motion_t, const In& motion,
+                           int taps, double step, double floor, double drift, double trust,
+                           double doubt, double jump) {
+  whr::PipelineConfig config;
+  config.nlms = {taps, step, floor};
+  config.tracker = {drift, trust, doubt, jump};
+  whr::Pipeline pipeline(config);
+  std::vector<whr::Update> updates;
+  auto sink = [&](const whr::Update& u) { updates.push_back(u); };
+  py::ssize_t i = 0, j = 0;
+  while (i < light.size() || j < motion_t.size()) {
+    if (j >= motion_t.size() || (i < light.size() && light_t.at(i) <= motion_t.at(j))) {
+      pipeline.push_light(light_t.at(i), light.at(i), sink);
+      ++i;
+    } else {
+      pipeline.push_motion(motion_t.at(j), {motion.at(j, 0), motion.at(j, 1), motion.at(j, 2)},
+                           sink);
+      ++j;
+    }
+  }
+  py::array_t<double> out({static_cast<py::ssize_t>(updates.size()), py::ssize_t{6}});
+  for (std::size_t k = 0; k < updates.size(); ++k) {
+    const auto& u = updates[k];
+    const double row[] = {u.time,    u.reading.bpm, u.reading.confidence,
+                          u.raw_bpm, u.movement,    u.usable ? 1.0 : 0.0};
+    std::copy(std::begin(row), std::end(row), out.mutable_data(k, 0));
+  }
+  return out;
+}
+
 }  // namespace
 
 PYBIND11_MODULE(_dsp, m) {
@@ -72,4 +104,9 @@ PYBIND11_MODULE(_dsp, m) {
   m.def("power", &power, py::arg("windows"), py::arg("rate_hz"));
   m.def("track", &track, py::arg("evidence"), py::arg("drift") = 3.0, py::arg("trust") = 0.5,
         py::arg("doubt") = 0.01, py::arg("jump") = 1e-3);
+  m.def("stream", &stream, py::arg("light_t"), py::arg("light"), py::arg("motion_t"),
+        py::arg("motion"), py::arg("taps") = 32, py::arg("step") = 0.6, py::arg("floor") = 3.0,
+        py::arg("drift") = 2.5, py::arg("trust") = 0.4, py::arg("doubt") = 0.4,
+        py::arg("jump") = 1e-4,
+        "Columns: time, bpm, confidence, raw_bpm, movement, usable");
 }
