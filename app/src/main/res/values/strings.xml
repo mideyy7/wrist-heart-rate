@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Wrist Heart</string>
+    <string name="channel">Replay</string>
+    <string name="notification_title">Replaying recorded wrist data</string>
+    <string name="notification_text">Estimating heart rate from light and motion</string>
+</resources>
