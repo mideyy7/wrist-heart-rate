@@ -1,0 +1,9 @@
+bpm between heart and step rate,windows,error,reports step rate,method
+0-10,5547,21.313,0.009,baseline
+10-25,10556,20.608,0.113,baseline
+25-50,18432,21.677,0.164,baseline
+50+,13976,32.946,0.169,baseline
+0-10,5547,14.232,0.01,classical
+10-25,10556,12.248,0.027,classical
+25-50,18432,10.925,0.018,classical
+50+,13976,15.016,0.021,classical
