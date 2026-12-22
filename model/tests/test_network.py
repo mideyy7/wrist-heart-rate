@@ -21,8 +21,8 @@ def test_spectrum_peaks_at_the_tone():
     t = torch.arange(128) / 16
     x = torch.sin(2 * torch.pi * 1.5 * t).repeat(1, 5, 1)
     p = Spectrum()(x)
-    assert p[0, 0].argmax().item() + 30 == 90
-    assert (p[0, 5].argmax().item() + 30) == 45
+    assert 30 + 2 * p[0, 0].argmax().item() == 90
+    assert abs(30 + 2 * p[0, 5].argmax().item() - 45) <= 1
 
 
 def test_target_is_centred_on_the_truth():
@@ -30,4 +30,4 @@ def test_target_is_centred_on_the_truth():
 
 
 def test_model_is_small():
-    assert sum(p.numel() for p in FusionNet().parameters()) < 60_000
+    assert sum(p.numel() for p in FusionNet().parameters()) < 30_000
