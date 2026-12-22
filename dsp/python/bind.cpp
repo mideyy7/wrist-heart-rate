@@ -5,6 +5,8 @@
 
 #include "whr/bandpass.h"
 #include "whr/nlms.h"
+#include "whr/spectrum.h"
+#include "whr/tracker.h"
 
 namespace py = pybind11;
 using In = py::array_t<double, py::array::c_style | py::array::forcecast>;
@@ -32,6 +34,34 @@ py::array_t<double> remove_movement(const In& light, const In& motion, int taps,
   return out;
 }
 
+py::array_t<double> power(const In& windows, double rate_hz) {
+  if (windows.ndim() != 2) throw py::value_error("windows must be (windows, samples)");
+  py::array_t<double> out({windows.shape(0), static_cast<py::ssize_t>(whr::kBins)});
+  whr::Bins bins;
+  for (py::ssize_t i = 0; i < windows.shape(0); ++i) {
+    whr::power_spectrum({windows.data(i, 0), static_cast<std::size_t>(windows.shape(1))}, rate_hz,
+                        bins);
+    std::copy(bins.begin(), bins.end(), out.mutable_data(i, 0));
+  }
+  return out;
+}
+
+py::tuple track(const In& evidence, double drift, double trust, double doubt, double jump) {
+  if (evidence.ndim() != 2 || evidence.shape(1) != whr::kBins) {
+    throw py::value_error("evidence must be (updates, 211)");
+  }
+  whr::Tracker tracker({drift, trust, doubt, jump});
+  py::array_t<double> bpm(evidence.shape(0)), confidence(evidence.shape(0));
+  whr::Bins bins;
+  for (py::ssize_t i = 0; i < evidence.shape(0); ++i) {
+    std::copy_n(evidence.data(i, 0), whr::kBins, bins.begin());
+    const whr::Reading r = tracker.update(bins);
+    bpm.mutable_at(i) = r.bpm;
+    confidence.mutable_at(i) = r.confidence;
+  }
+  return py::make_tuple(bpm, confidence);
+}
+
 }  // namespace
 
 PYBIND11_MODULE(_dsp, m) {
@@ -39,4 +69,7 @@ PYBIND11_MODULE(_dsp, m) {
         py::arg("high_hz") = 4.0);
   m.def("remove_movement", &remove_movement, py::arg("light"), py::arg("motion"),
         py::arg("taps") = 32, py::arg("step") = 0.1, py::arg("floor") = 1.0);
+  m.def("power", &power, py::arg("windows"), py::arg("rate_hz"));
+  m.def("track", &track, py::arg("evidence"), py::arg("drift") = 3.0, py::arg("trust") = 0.5,
+        py::arg("doubt") = 0.01, py::arg("jump") = 1e-3);
 }
