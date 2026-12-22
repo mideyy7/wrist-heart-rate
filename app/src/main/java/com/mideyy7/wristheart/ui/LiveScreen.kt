@@ -3,6 +3,7 @@ package com.mideyy7.wristheart.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,8 +53,12 @@ fun LiveScreen(dao: ReadingDao, onStart: () -> Unit, onStop: () -> Unit) {
             )
             if (running) OutlinedButton(onStop) { Text("Stop") } else Button(onStart) { Text("Start replay") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.Bottom) {
-            Figure("Heart rate", now?.let { if (it.shown) "${it.bpm.roundToInt()}" else "--" } ?: "--", "bpm", large = true)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(40.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            itemVerticalAlignment = Alignment.Bottom,
+        ) {
+            Figure("Heart rate", now?.takeIf { it.shown }?.let { "${it.bpm.roundToInt()}" } ?: "--", "bpm", large = true)
             Figure("Chest ECG", now?.let { "${it.trueBpm.roundToInt()}" } ?: "--", "bpm")
             Figure("Confidence", now?.let { "${(100 * it.confidence).roundToInt()}" } ?: "--", "%")
         }
@@ -66,7 +71,7 @@ fun LiveScreen(dao: ReadingDao, onStart: () -> Unit, onStop: () -> Unit) {
             },
         )
         HeartRateChart(recent.asReversed(), Modifier.fillMaxWidth().weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Key(MaterialTheme.colorScheme.primary, "Estimate, with gaps where it is hidden")
             Key(MaterialTheme.colorScheme.outline, "Chest ECG")
         }
