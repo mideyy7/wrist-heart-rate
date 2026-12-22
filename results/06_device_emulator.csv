@@ -7,5 +7,5 @@ device light share,0.720007
 "error, every reading (bpm)",5.363303
 "error, shown readings (bpm)",4.132629
 share hidden,0.361203
-"ms per update, mean",0.910763
-"ms per update, 95th percentile",2.22
+"ms per update, mean",0.819423
+"ms per update, 95th percentile",1.896
