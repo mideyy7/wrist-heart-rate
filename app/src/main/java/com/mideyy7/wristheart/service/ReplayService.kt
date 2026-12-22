@@ -18,10 +18,11 @@ import com.mideyy7.wristheart.R
 import com.mideyy7.wristheart.data.Reading
 import com.mideyy7.wristheart.data.ReadingDao
 import com.mideyy7.wristheart.data.ReadingDatabase
-import com.mideyy7.wristheart.pipeline.FusionModel
 import com.mideyy7.wristheart.pipeline.HeartRateEngine
+import com.mideyy7.wristheart.pipeline.LoadedModel
 import com.mideyy7.wristheart.pipeline.NativePipeline
 import com.mideyy7.wristheart.pipeline.Settings
+import com.mideyy7.wristheart.pipeline.mapModel
 import com.mideyy7.wristheart.sensor.RecordedSource
 import com.mideyy7.wristheart.sensor.Recording
 import com.mideyy7.wristheart.ui.MainActivity
@@ -66,7 +67,7 @@ class ReplayService : LifecycleService() {
             val settings = Settings.load(this)
             val dao = ReadingDatabase.get(this).readings()
             dao.clear()
-            HeartRateEngine(NativePipeline(settings.native), FusionModel(this)).use { engine ->
+            HeartRateEngine(NativePipeline(settings.native), LoadedModel(mapModel(this, LoadedModel.SMALL))).use { engine ->
                 val pending = ArrayList<Reading>()
                 val batchSize = if (speed == 1.0) 1 else FAST_BATCH
                 var index = 0
