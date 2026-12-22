@@ -1,6 +1,7 @@
 """Milestone 6: does the app give the same readings as the laptop?
 
-Usage: python notebooks/06_compare_device.py <adb serial> <name for the results file>
+Needs the export environment, which can run the same 8-bit LiteRT model:
+.venv-export/bin/python notebooks/06_compare_device.py <adb serial> <device name>
 """
 
 import json
@@ -14,11 +15,11 @@ import numpy as np
 import pandas as pd
 
 from whr import _dsp, config, dataset
-from whr.train import load_fold, predict
+from whr.export import ASSETS, run_litert
 
 PACKAGE = "com.mideyy7.wristheart"
 serial, name = sys.argv[1:3]
-settings = json.loads((config.ROOT / "app/src/main/assets/settings.json").read_text())
+settings = json.loads((ASSETS / "settings.json").read_text())
 
 with tempfile.TemporaryDirectory() as folder:
     for suffix in ("", "-wal"):
@@ -32,9 +33,8 @@ x, usable, light_share = _dsp.replay(
     np.arange(len(r.light)) / 64, r.light, np.arange(len(r.motion)) / 32, r.motion,
     **settings["nlms"], **settings["gate"],
 )  # fmt: skip
-net, _ = load_fold(settings["subject"])
 p = np.ones((len(x), 211))
-p[usable] = predict(net, x[usable], "cpu")
+p[usable] = run_litert(ASSETS / "fusion_8bit.tflite", x[usable])
 bpm, confidence = _dsp.track(p, **settings["tracker"], usable=usable)
 
 n = min(len(device), len(bpm))
