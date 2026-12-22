@@ -1,0 +1,21 @@
+[project]
+name = "whr"
+version = "0.1.0"
+description = "Heart rate from recorded wrist sensors during movement"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "pandas", "matplotlib", "torch", "pybind11"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+export = ["litert-torch"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["model"]
+include = ["whr*"]
+
+[tool.pytest.ini_options]
+testpaths = ["model/tests"]
