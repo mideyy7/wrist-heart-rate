@@ -16,7 +16,7 @@ data class Estimate(
 )
 
 /** Joins the C++ pipeline and the model. Use from one background thread. */
-class HeartRateEngine(private val pipeline: NativePipeline, private val model: FusionModel) : AutoCloseable {
+class HeartRateEngine(private val pipeline: NativePipeline, private val model: HeartRateModel) : AutoCloseable {
     private var workNanos = 0L
 
     fun push(batch: SensorBatch): Estimate? {
