@@ -1,0 +1,7 @@
+,cycling,driving,lunch,sitting,stairs,table soccer,transition,walking,working,all
+baseline,30.42,14.6,15.16,3.12,38.38,33.24,23.93,30.48,9.51,19.76
+baseline (spread between people),22.55,9.81,8.13,2.08,15.31,17.6,11.21,15.18,7.69,9.1
+filtered,27.74,12.23,12.56,2.89,35.82,28.6,21.07,27.74,8.06,17.28
+filtered (spread between people),21.96,8.14,6.59,1.74,15.74,16.67,10.19,14.55,6.34,8.1
+movement_removed,19.61,11.49,12.14,2.86,27.11,27.51,18.22,21.83,7.81,14.92
+movement_removed (spread between people),14.62,7.47,6.43,1.77,14.55,16.83,8.29,14.47,6.03,6.97
