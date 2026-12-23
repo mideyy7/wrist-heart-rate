@@ -69,7 +69,7 @@ class ReplayService : LifecycleService() {
             dao.clear()
             HeartRateEngine(NativePipeline(settings.native), LoadedModel(mapModel(this, LoadedModel.SMALL))).use { engine ->
                 val pending = ArrayList<Reading>()
-                val batchSize = if (speed == 1.0) 1 else FAST_BATCH
+                val batchSize = if (speed > 0) 1 else FAST_BATCH
                 var index = 0
                 RecordedSource(recording, speed).batches.collect { batch ->
                     val e = engine.push(batch) ?: return@collect
