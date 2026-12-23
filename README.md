@@ -8,6 +8,8 @@ There is no real watch. Recorded wrist data from the PPG-DaLiA dataset is
 replayed at its original speed, with chest ECG as the correct answer. This is a
 wellness demo, not a medical device.
 
+[**Watch the demo and read the write-up**](https://mideyy7.github.io/#heartrate) (52 seconds)
+
 ## Results
 
 Every error is the average over 15 people, each tested with settings and a
@@ -58,27 +60,37 @@ More figures: [stage by stage](results/figures/stages.png),
 <img src="results/figures/app_live.png" alt="The live screen" width="280">
 
 The app replays the person with the median model error, using the model that
-never saw them. All 4,521 readings of the 2.5 hour recording match the laptop.
-It keeps running in a foreground service with the screen off, and it does not
-ask for internet permission.
+never saw them. I ran the whole 2.5 hour recording on a Galaxy Tab A7:
 
-**These were measured on an Android emulator on a laptop (Apple M1).** They are
-good for comparing the four versions with each other, not as tablet or phone
-speeds. The recording was replayed as fast as possible, three times each.
+![The results screen on the tablet](results/figures/app_results.png)
+
+- **It matches the laptop.** 4,516 of the 4,521 heart rates are identical and
+  the other 5 are 1 bpm apart. Every choice to show or hide a reading is the
+  same. The five come from 8-bit arithmetic: the 32-bit model gives 4,521
+  identical heart rates on the tablet.
+- **It keeps running with the screen off**, in a foreground service, with a new
+  reading every 2 seconds.
+- **It has no internet permission.**
+
+I also compared four versions of the model on the tablet. Each replayed the
+recording as fast as possible, three times. These are the medians.
 
 | Model | File | Peak app memory | Load time | Time per update | CPU time per hour of data | Extra error |
 |---|---|---|---|---|---|---|
-| 32-bit, kept loaded | 407 KB | 153 MB | 19 ms, once | 0.14 ms | 0.32 s | - |
-| 32-bit, loaded when needed | 407 KB | 158 MB | 0.3 ms each | 0.50 ms | 0.86 s | 0 |
-| **8-bit, kept loaded** | **134 KB** | **153 MB** | **7 ms, once** | **0.09 ms** | **0.23 s** | **none** |
-| 8-bit, loaded when needed | 134 KB | 158 MB | 0.4 ms each | 0.49 ms | 0.81 s | none |
+| 32-bit, kept loaded | 407 KB | 95 MB | 20 ms, once | 0.73 ms | 0.90 s | - |
+| 32-bit, loaded when needed | 407 KB | 103 MB | 2.0 ms each | 3.09 ms | 3.59 s | 0 |
+| **8-bit, kept loaded** | **134 KB** | **92 MB** | **16 ms, once** | **0.54 ms** | **0.70 s** | **none** |
+| 8-bit, loaded when needed | 134 KB | 97 MB | 2.3 ms each | 3.16 ms | 3.57 s | none |
 
 The app uses the 8-bit model and keeps it loaded. Loading it for each update
-costs about 3.5 times the CPU time and frees only about 0.5 MB in between. The
-app itself takes about 114 MB before the model loads. "8-bit" means the weights;
-values passed between layers stay 32-bit.
+costs about 5 times the CPU time and saves no memory. The app itself takes about
+63 MB before the model loads. "8-bit" means the weights; values passed between
+layers stay 32-bit.
 
-Still to do: repeat these measurements on a Galaxy Tab A7.
+These times are with the processor busy. When readings arrive slowly the tablet
+runs its processor slower: at 30 times the original speed, one update took 1.6 ms.
+The same measurements on an [emulator](results/07_footprint_emulator.csv) pick
+the same version.
 
 ## How it was tested
 
